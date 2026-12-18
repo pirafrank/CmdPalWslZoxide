@@ -1,0 +1,139 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-msix:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        platform: [x64, arm64]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 9 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Compute package version from tag
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+)') {
+            $semver = $Matches[1]
+            $appxVersion = "$semver.0"
+          } else {
+            $semver = '0.0.0-dev'
+            $appxVersion = '0.0.0.0'
+          }
+          echo "semver=$semver" >> $env:GITHUB_OUTPUT
+          echo "appx_version=$appxVersion" >> $env:GITHUB_OUTPUT
+
+      - name: Restore NuGet packages
+        run: dotnet restore -p:Platform=${{ matrix.platform }}
+
+      - name: Update Package.appxmanifest version
+        shell: pwsh
+        run: |
+          $manifestPath = "Package.appxmanifest"
+          [xml]$xml = Get-Content $manifestPath -Raw
+          $xml.Package.Identity.Version = "${{ steps.version.outputs.appx_version }}"
+          $xml.Save((Resolve-Path $manifestPath))
+
+      - name: Build and package MSIX
+        shell: pwsh
+        run: |
+          $outDir = "AppPackages\${{ matrix.platform }}\"
+          dotnet build -c Release `
+            --no-restore `
+            -p:Platform=${{ matrix.platform }} `
+            -p:GenerateAppxPackageOnBuild=true `
+            -p:AppxPackageDir=$outDir `
+            -p:UapAppxPackageBuildMode=SideloadOnly `
+            -p:AppxPackageSigningEnabled=false
+
+      - name: Sign MSIX (optional, if certificate secrets are configured)
+        if: ${{ secrets.SIGN_CERT_BASE64 != '' && secrets.SIGN_CERT_PASSWORD != '' }}
+        shell: pwsh
+        env:
+          SIGN_CERT_BASE64: ${{ secrets.SIGN_CERT_BASE64 }}
+          SIGN_CERT_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
+        run: |
+          $certPath = "$env:RUNNER_TEMP\codesign.pfx"
+          [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:SIGN_CERT_BASE64))
+
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter "signtool.exe" |
+            Where-Object { $_.FullName -like "*\x64\signtool.exe" } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+
+          if (-not $signtool) { throw "signtool.exe not found." }
+
+          $msix = Get-ChildItem "AppPackages\${{ matrix.platform }}" -Recurse -Filter "*.msix" | Select-Object -First 1
+          if (-not $msix) { throw "No .msix found to sign." }
+
+          try {
+            & $signtool.FullName sign /fd SHA256 /a /f $certPath /p $env:SIGN_CERT_PASSWORD $msix.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed with exit code $LASTEXITCODE" }
+          }
+          finally {
+            Remove-Item $certPath -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Rename MSIX artifact
+        id: artifact
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem "AppPackages\${{ matrix.platform }}" -Recurse -Filter "*.msix" | Select-Object -First 1
+          if (-not $msix) { throw "Generated .msix not found." }
+
+          $targetName = "cmdpal-wsl-zoxide-v${{ steps.version.outputs.semver }}-${{ matrix.platform }}.msix"
+          $targetPath = Join-Path "$PWD\release-assets" $targetName
+          New-Item -ItemType Directory -Force -Path "$PWD\release-assets" | Out-Null
+          Copy-Item $msix.FullName -Destination $targetPath -Force
+
+          echo "file_path=$targetPath" >> $env:GITHUB_OUTPUT
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: msix-${{ matrix.platform }}
+          path: ${{ steps.artifact.outputs.file_path }}
+
+  release:
+    needs: build-msix
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout certificate
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: certs/codesign.cer
+
+      - name: Download built MSIX artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            artifacts/*.msix
+            certs/codesign.cer
+          generate_release_notes: true

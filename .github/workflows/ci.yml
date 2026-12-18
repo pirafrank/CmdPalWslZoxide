@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        platform: [x64, arm64]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET 9 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Restore NuGet packages
+        run: dotnet restore -p:Platform=${{ matrix.platform }}
+
+      - name: Build Debug
+        run: dotnet build -c Debug --no-restore -p:Platform=${{ matrix.platform }} -p:GenerateAppxPackageOnBuild=false
+
+      - name: Build Release
+        run: dotnet build -c Release --no-restore -p:Platform=${{ matrix.platform }} -p:GenerateAppxPackageOnBuild=false
