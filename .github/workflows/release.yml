@@ -3,7 +3,7 @@ name: Build and Release
 on:
   push:
     tags:
-      - 'v*'
+      - 'v*.*.*'
   workflow_dispatch:
 
 permissions:
@@ -12,6 +12,7 @@ permissions:
 jobs:
   build-msix:
     runs-on: windows-latest
+    environment: production
     strategy:
       matrix:
         platform: [x64, arm64]
@@ -66,12 +67,16 @@ jobs:
             -p:AppxPackageSigningEnabled=false
 
       - name: Sign MSIX (optional, if certificate secrets are configured)
-        if: ${{ secrets.SIGN_CERT_BASE64 != '' && secrets.SIGN_CERT_PASSWORD != '' }}
         shell: pwsh
         env:
           SIGN_CERT_BASE64: ${{ secrets.SIGN_CERT_BASE64 }}
           SIGN_CERT_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGN_CERT_BASE64) -or [string]::IsNullOrWhiteSpace($env:SIGN_CERT_PASSWORD)) {
+            Write-Host "Signing secrets not configured; skipping MSIX signing."
+            return
+          }
+
           $certPath = "$env:RUNNER_TEMP\codesign.pfx"
           [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:SIGN_CERT_BASE64))
 
