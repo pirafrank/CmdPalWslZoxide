@@ -68,4 +68,14 @@
     <PublishTrimmed>true</PublishTrimmed>
     <ILLinkTreatWarningsAsErrors>false</ILLinkTreatWarningsAsErrors>
   </PropertyGroup>
+
+  <!-- Microsoft.CommandPalette.Extensions.targets adds the .winmd via <None> without Implementation metadata, triggering APPX1707 during MSIX manifest generation. -->
+  <Target Name="_SetCmdPalWinmdImplementation"
+          BeforeTargets="_CalculateInputsForGenerateCurrentProjectAppxManifest">
+    <ItemGroup>
+      <PackagingOutputs Condition="'%(PackagingOutputs.Filename)%(PackagingOutputs.Extension)' == 'Microsoft.CommandPalette.Extensions.winmd'">
+        <Implementation>Microsoft.CommandPalette.Extensions.dll</Implementation>
+      </PackagingOutputs>
+    </ItemGroup>
+  </Target>
 </Project>
