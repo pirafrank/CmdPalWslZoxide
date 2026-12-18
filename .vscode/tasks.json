@@ -1,0 +1,31 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build-and-register",
+      "type": "shell",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "dotnet build -c Debug -p:Platform=x64 -p:GenerateAppxPackageOnBuild=false; $manifest = Get-ChildItem -Path 'bin\\x64\\Debug' -Filter 'AppxManifest.xml' -Recurse | Select-Object -First 1; if (-not $manifest) { throw 'AppxManifest.xml not found in build output.' }; Add-AppxPackage -ForceApplicationShutdown -Register $manifest.FullName"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "unregister-dev-package",
+      "type": "shell",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$pkgs = Get-AppxPackage -Name '*WslZoxideCmdPal*'; if (-not $pkgs) { Write-Host 'No matching WslZoxideCmdPal package found.'; return }; $pkgs | Remove-AppxPackage; Write-Host 'Removed WslZoxideCmdPal package(s).'"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}
