@@ -1,0 +1,10 @@
+<Identity
+  Name="pirafrank.WslZoxideCmdPal"
+  Publisher="CN=pirafrank"
+  Version="0.1.0.0" />
+
+<Properties>
+  <DisplayName>WSL Zoxide</DisplayName>
+  <PublisherDisplayName>pirafrank</PublisherDisplayName>
+  <Logo>Assets\StoreLogo.png</Logo>
+</Properties>
