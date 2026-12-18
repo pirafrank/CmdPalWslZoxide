@@ -61,6 +61,12 @@ Configure under **Command Palette → Settings → Extensions → WSL Zoxide**:
 
 ### Build
 ```powershell
-git clone [https://github.com/pirafrank/cmdpal-wsl-zoxide.git](https://github.com/pirafrank/cmdpal-wsl-zoxide.git)
+git clone https://github.com/pirafrank/cmdpal-wsl-zoxide.git
 cd cmdpal-wsl-zoxide
-dotnet build -c Release
+dotnet build -c Release -p:Platform=x64
+```
+
+## Documentation
+
+- [Development Guide](docs/DEVELOPMENT.md) — dev loop, VS Code tasks/debugging, and reloading in Command Palette.
+- [Architecture](docs/ARCHITECTURE.md) — COM hosting, caching/sync pipeline, fuzzy matching, and commands.
