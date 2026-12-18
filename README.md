@@ -1,8 +1,10 @@
-# cmdpal-wsl-zoxide
+# ⚡ cmdpal-wsl-zoxide
 
 A fast PowerToys Command Palette (CmdPal) extension for searching your WSL2 `zoxide` directories and opening them directly in Alacritty (or any configured terminal).
 
 It keeps keystroke latency under 1 ms by caching your `zoxide` list in memory and on disk (`%LOCALAPPDATA%\WslZoxideCmdPal\cache.json`), refreshing asynchronously from WSL2 in the background, and filtering with an AOT-safe fuzzy matcher.
+
+![WSL Zoxide Demo](.assets/demo.gif)
 
 ## Features
 
@@ -70,3 +72,7 @@ dotnet build -c Release -p:Platform=x64
 
 - [Development Guide](docs/DEVELOPMENT.md) — dev loop, VS Code tasks/debugging, and reloading in Command Palette.
 - [Architecture](docs/ARCHITECTURE.md) — COM hosting, caching/sync pipeline, fuzzy matching, and commands.
+
+## License
+
+Licensed under the [MIT License](LICENSE).
