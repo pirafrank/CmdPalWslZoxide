@@ -9,8 +9,8 @@
   IgnorableNamespaces="uap uap3 rescap">
 
   <Identity
-    Name="pirafrank.WslZoxideCmdPal"
-    Publisher="CN=pirafrank"
+    Name="pirafrank.WSLZoxideforCommandPalette"
+    Publisher="CN=9652CBE6-4FAC-476F-8C92-0A1EC950C847"
     Version="0.1.0.0" />
 
   <Properties>

@@ -63,8 +63,8 @@ Configure under **Command Palette → Settings → Extensions → WSL Zoxide**:
 
 ### Build
 ```powershell
-git clone https://github.com/pirafrank/cmdpal-wsl-zoxide.git
-cd cmdpal-wsl-zoxide
+git clone https://github.com/pirafrank/CmdPalWslZoxide.git
+cd CmdPalWslZoxide
 dotnet build -c Release -p:Platform=x64
 ```
 

@@ -64,7 +64,49 @@ jobs:
             -p:GenerateAppxPackageOnBuild=true `
             -p:AppxPackageDir=$outDir `
             -p:UapAppxPackageBuildMode=SideloadOnly `
-            -p:AppxPackageSigningEnabled=false
+            -p:AppxPackageSigningEnabled=false `
+            -p:AppxSymbolPackageEnabled=false
+
+      - name: Save unsigned MSIX for Microsoft Store
+        id: store-artifact
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem "AppPackages\${{ matrix.platform }}" -Recurse -Filter "*.msix" | Select-Object -First 1
+          if (-not $msix) { throw "Generated .msix not found." }
+
+          $targetName = "cmdpal-wsl-zoxide-v${{ steps.version.outputs.semver }}-${{ matrix.platform }}-store.msix"
+          $targetPath = Join-Path "$PWD\store-assets" $targetName
+          New-Item -ItemType Directory -Force -Path "$PWD\store-assets" | Out-Null
+          Copy-Item $msix.FullName -Destination $targetPath -Force
+
+          echo "file_path=$targetPath" >> $env:GITHUB_OUTPUT
+
+      - name: Upload unsigned Store artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: store-msix-${{ matrix.platform }}
+          path: ${{ steps.store-artifact.outputs.file_path }}
+
+      - name: Repackage MSIX with sideload identity
+        shell: pwsh
+        run: |
+          $manifestPath = "Package.appxmanifest"
+          [xml]$xml = Get-Content $manifestPath -Raw
+          $xml.Package.Identity.Name = "pirafrank.WslZoxideCmdPal"
+          $xml.Package.Identity.Publisher = "CN=pirafrank"
+          $xml.Save((Resolve-Path $manifestPath))
+
+          $outDir = "AppPackages\${{ matrix.platform }}\"
+          if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
+
+          dotnet build -c Release `
+            --no-restore `
+            -p:Platform=${{ matrix.platform }} `
+            -p:GenerateAppxPackageOnBuild=true `
+            -p:AppxPackageDir=$outDir `
+            -p:UapAppxPackageBuildMode=SideloadOnly `
+            -p:AppxPackageSigningEnabled=false `
+            -p:AppxSymbolPackageEnabled=false
 
       - name: Sign MSIX (optional, if certificate secrets are configured)
         shell: pwsh
@@ -132,13 +174,20 @@ jobs:
       - name: Download built MSIX artifacts
         uses: actions/download-artifact@v8
         with:
+          pattern: msix-*
           path: artifacts
           merge-multiple: true
 
-      - name: Create GitHub Release
+      - name: Create GitHub Release (draft)
         uses: softprops/action-gh-release@v3
         with:
+          draft: true
           files: |
             artifacts/*.msix
             certs/codesign.cer
           generate_release_notes: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false
