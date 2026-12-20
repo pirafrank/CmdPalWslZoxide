@@ -14,7 +14,7 @@
     Version="0.1.0.0" />
 
   <Properties>
-    <DisplayName>WSL Zoxide</DisplayName>
+    <DisplayName>WSL Zoxide for Command Palette</DisplayName>
     <PublisherDisplayName>pirafrank</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
